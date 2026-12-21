@@ -23,6 +23,7 @@ Fixes:
 
 Added:
 
+- Folder builds: `torx src -o dist` builds every template in a folder, named after the template.
 - `@while`, `@try`, `catch` and `finally` blocks.
 - `@include` inside functions and anywhere else, since template functions are async.
 - Promises returned by data functions are awaited before printing.

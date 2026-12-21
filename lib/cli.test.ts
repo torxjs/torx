@@ -6,11 +6,17 @@ import * as path from "path";
 describe("cli", () => {
    describe("parseArgs", () => {
       it("accepts an input file", () => {
-         expect(parseArgs(["page.torx"])).toMatchObject({ input: "page.torx", help: false, version: false });
+         expect(parseArgs(["page.torx"])).toMatchObject({
+            input: "page.torx",
+            help: false,
+            version: false,
+         });
       });
 
       it("accepts --out and --data in any order", () => {
-         expect(parseArgs(["-o", "page.html", "page.torx", "--data", "data.json"])).toMatchObject({
+         expect(
+            parseArgs(["-o", "page.html", "page.torx", "--data", "data.json"]),
+         ).toMatchObject({
             input: "page.torx",
             out: "page.html",
             data: "data.json",
@@ -29,7 +35,9 @@ describe("cli", () => {
       it("rejects unknown options and missing option values", () => {
          expect(() => parseArgs(["--watch", "page.torx"])).toThrow();
          expect(() => parseArgs(["page.torx", "-o"])).toThrow();
-         expect(() => parseArgs(["page.torx", "-o", "-d", "data.json"])).toThrow();
+         expect(() =>
+            parseArgs(["page.torx", "-o", "-d", "data.json"]),
+         ).toThrow();
       });
    });
 
@@ -42,8 +50,12 @@ describe("cli", () => {
       beforeEach(() => {
          directory = fs.mkdtempSync(path.join(os.tmpdir(), "torx-"));
          log = jest.spyOn(console, "log").mockImplementation(() => undefined);
-         error = jest.spyOn(console, "error").mockImplementation(() => undefined);
-         stdout = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+         error = jest
+            .spyOn(console, "error")
+            .mockImplementation(() => undefined);
+         stdout = jest
+            .spyOn(process.stdout, "write")
+            .mockImplementation(() => true);
       });
 
       afterEach(() => {
@@ -70,19 +82,105 @@ describe("cli", () => {
       });
 
       it("returns 1 with an error for a missing file", async () => {
-         await expect(run([path.join(directory, "missing.torx")])).resolves.toBe(1);
-         expect(error).toHaveBeenCalledWith(expect.stringContaining("No file exists"));
+         await expect(
+            run([path.join(directory, "missing.torx")]),
+         ).resolves.toBe(1);
+         expect(error).toHaveBeenCalledWith(
+            expect.stringContaining("No file exists"),
+         );
       });
 
       it("returns 1 with a position for a template error", async () => {
          const input = path.join(directory, "bad.torx");
          fs.writeFileSync(input, "<p>\n@if (x) {\n");
          await expect(run([input])).resolves.toBe(1);
-         expect(error).toHaveBeenCalledWith(expect.stringContaining(`${input}:2:8`));
+         expect(error).toHaveBeenCalledWith(
+            expect.stringContaining(`${input}:2:8`),
+         );
       });
 
       it("returns 1 when no input is given", async () => {
          await expect(run([])).resolves.toBe(1);
+      });
+
+      describe("with a folder", () => {
+         const write = (name: string, text: string) => {
+            const file = path.join(directory, name);
+
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, text);
+         };
+
+         const read = (name: string) =>
+            fs.readFileSync(path.join(directory, name), "utf8");
+         const list = (folder: string) =>
+            fs.readdirSync(path.join(directory, folder)).sort();
+         const build = (...args: string[]) =>
+            run([
+               path.join(directory, "src"),
+               "-o",
+               path.join(directory, "dist"),
+               ...args,
+            ]);
+
+         it("builds templates and keeps subfolders", async () => {
+            write(
+               "src/page.html.torx",
+               '@include("header.torx", { title }) @title',
+            );
+            write("src/header.torx", "<h1>@title</h1>");
+            write("src/icons/dot.min.svg.torx", "@(1 + 1)");
+            write("src/notes.txt", "@title");
+            write("data.json", '{ "title": "Hello" }');
+
+            await expect(
+               build("-d", path.join(directory, "data.json")),
+            ).resolves.toBe(0);
+
+            expect(list("dist")).toEqual(["icons", "page.html"]);
+            expect(read("dist/page.html")).toBe("<h1>Hello</h1> Hello");
+            expect(read("dist/icons/dot.min.svg")).toBe("2");
+         });
+
+         it("skips node_modules and the output folder", async () => {
+            write("src/a.txt.torx", "a");
+            write("src/node_modules/b.txt.torx", "b");
+            write("src/dist/c.txt.torx", "c");
+
+            const source = path.join(directory, "src");
+
+            await expect(
+               run([source, "-o", path.join(source, "dist")]),
+            ).resolves.toBe(0);
+
+            expect(list("src/dist")).toEqual(["a.txt", "c.txt.torx"]);
+         });
+
+         it("builds the rest and returns 1 when a template fails", async () => {
+            write("src/a.txt.torx", "@if (");
+            write("src/b.txt.torx", "b");
+
+            await expect(build()).resolves.toBe(1);
+
+            expect(list("dist")).toEqual(["b.txt"]);
+            expect(error).toHaveBeenCalledWith(
+               expect.stringContaining("a.txt.torx:1"),
+            );
+         });
+
+         it("returns 1 without an output folder or without templates", async () => {
+            write("src/header.torx", "a");
+
+            await expect(run([path.join(directory, "src")])).resolves.toBe(1);
+            expect(error).toHaveBeenCalledWith(
+               expect.stringContaining("Use --out"),
+            );
+
+            await expect(build()).resolves.toBe(1);
+            expect(error).toHaveBeenCalledWith(
+               expect.stringContaining("No templates"),
+            );
+         });
       });
    });
 });

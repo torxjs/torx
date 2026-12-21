@@ -108,10 +108,10 @@ Read a file as text with `file()`.
 ## Command line
 
 ```
-torx <input.torx> [options]
+torx <input> [options]
 
 Options:
-  -o, --out <path>    write the output to this file
+  -o, --out <path>    write the output to this file or folder
   -d, --data <path>   JSON file with values available in the template
   -v, --version       print the torx version
   -h, --help          print this help
@@ -124,6 +124,24 @@ torx page.html.torx -o page.html
 torx email.torx -d customer.json -o email.html
 torx page.html.torx > page.html
 ```
+
+### Folders
+
+Give a folder to build every template in it, including subfolders.
+
+```
+torx src -o dist
+```
+
+The output is named after the template, without `.torx`:
+
+| Template                  | Output                                                        |
+| ------------------------- | ------------------------------------------------------------- |
+| `src/page.html.torx`      | `dist/page.html`                                              |
+| `src/icons/logo.svg.torx` | `dist/icons/logo.svg`                                         |
+| `src/header.torx`         | Skipped, because it has no file type. Use it with `@include`. |
+
+If a template fails, the others are still built and the command exits with code 1.
 
 ## Node
 
