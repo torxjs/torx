@@ -4,17 +4,18 @@
    const shades = [90, 50, 20];
 
    const colors = Object.entries(hues);
-   const separator = (index: number, length: number) => (index < length - 1 ? "," : "");
+   const separator = (index: number, length: number) =>
+      index < length - 1 ? "," : "";
 }
 {
    "name": "Example Theme",
    "colors": {
       @for (const [colorIndex, [name, hue]] of colors.entries()) {
-      "@name": [
-         @for (const [shadeIndex, lightness] of shades.entries()) {
-         "hsl(@hue, 80%, @(lightness)%)"@separator(shadeIndex, shades.length)
-         }
-      ]@separator(colorIndex, colors.length)
+         "@name": [
+            @for (const [shadeIndex, lightness] of shades.entries()) {
+               "hsl(@hue, 80%, @(lightness)%)"@separator(shadeIndex, shades.length)
+            }
+         ]@separator(colorIndex, colors.length)
       }
    }
 }

@@ -11,14 +11,14 @@
 services:
 @for (const service of services) {
   @service.name:
-    image: @service.image
-    ports:
-      - "@service.port:@service.port"
-    environment:
-      APP_ENV: @environment
-@if (isDevelopment) {
+  image: @service.image
+  ports:
+  - "@service.port:@service.port"
+  environment:
+  APP_ENV: @environment
+  @if (isDevelopment) {
     restart: "no"
-} else {
+  } else {
     restart: always
-}
+  }
 }

@@ -8,7 +8,7 @@
    xmlns="http://www.w3.org/2000/svg"
    width="@imageSize"
    height="@imageSize"
-   >
+>
 
    @for (let index = 0; index < rainbowHues.length; index++) {
       <rect
@@ -18,7 +18,7 @@
          width="@imageSize"
          height="@stripeHeight"
          fill="hsl(@rainbowHues[index], 100%, 50%)"
-         />
+      />
    }
 
 </svg>

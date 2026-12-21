@@ -17,7 +17,11 @@
 
    const formatPrice = (price: number) => `$${price.toFixed(2)}`;
 }
-@function badge(label: string) {<strong class="badge">@label</strong>}
+
+@function badge(label: string) {
+   <strong class="badge">@label</strong>
+}
+
 <!doctype html>
 <html lang="en">
    <head>
@@ -43,12 +47,12 @@
       <h1>@title</h1>
       <ul>
          @for (const drink of drinks) {
-         <li>
-            @drink.name: @formatPrice(drink.price)
-            @if (drink.isNew) {
-            @badge("New")
-            }
-         </li>
+            <li>
+               @drink.name: @formatPrice(drink.price)
+               @if (drink.isNew) {
+                  @badge("New")
+               }
+            </li>
          }
       </ul>
    </body>

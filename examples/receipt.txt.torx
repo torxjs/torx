@@ -8,7 +8,10 @@
       { name: "Flat White", quantity: 1, price: 4.5 },
    ];
 
-   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
+   const subtotal = items.reduce(
+      (sum, item) => sum + item.quantity * item.price,
+      0,
+   );
    const tax = Math.round(subtotal * taxRate * 100) / 100;
 
    const line = (label: string, amount: number) => {
@@ -17,8 +20,11 @@
       return label.padEnd(width - price.length) + price;
    };
 
-   const itemLines = items.map((item) => line(`${item.quantity} x ${item.name}`, item.quantity * item.price));
+   const itemLines = items.map(item =>
+      line(`${item.quantity} x ${item.name}`, item.quantity * item.price),
+   );
 }
+
 COFFEE SHOP
 @("=".repeat(width))
 @itemLines.join("\n")
