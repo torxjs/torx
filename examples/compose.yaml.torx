@@ -1,0 +1,24 @@
+@{
+   // YAML indentation carries meaning, so text inside a block sits where it belongs in the output.
+   const environment: string = "development";
+   const isDevelopment = environment === "development";
+
+   const services = [
+      { name: "web", image: "node:24", port: 3000 },
+      { name: "database", image: "postgres:17", port: 5432 },
+   ];
+}
+services:
+@for (const service of services) {
+  @service.name:
+    image: @service.image
+    ports:
+      - "@service.port:@service.port"
+    environment:
+      APP_ENV: @environment
+@if (isDevelopment) {
+    restart: "no"
+} else {
+    restart: always
+}
+}

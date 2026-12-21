@@ -1,0 +1,30 @@
+@{
+   // Plain text has no layout of its own, so padding lines up the columns.
+   const width = 32;
+   const taxRate = 0.07;
+
+   const items = [
+      { name: "Espresso", quantity: 2, price: 3 },
+      { name: "Flat White", quantity: 1, price: 4.5 },
+   ];
+
+   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
+   const tax = Math.round(subtotal * taxRate * 100) / 100;
+
+   const line = (label: string, amount: number) => {
+      const price = amount.toFixed(2);
+
+      return label.padEnd(width - price.length) + price;
+   };
+
+   const itemLines = items.map((item) => line(`${item.quantity} x ${item.name}`, item.quantity * item.price));
+}
+COFFEE SHOP
+@("=".repeat(width))
+@itemLines.join("\n")
+@("-".repeat(width))
+@line("Subtotal", subtotal)
+@line("Tax", tax)
+@line("Total", subtotal + tax)
+
+Questions? Email hello@@example.com

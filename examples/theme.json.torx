@@ -1,0 +1,20 @@
+@{
+   // JSON does not allow a comma after the last item, so the loop adds commas itself.
+   const hues = { red: 0, green: 140, blue: 220 };
+   const shades = [90, 50, 20];
+
+   const colors = Object.entries(hues);
+   const separator = (index: number, length: number) => (index < length - 1 ? "," : "");
+}
+{
+   "name": "Example Theme",
+   "colors": {
+      @for (const [colorIndex, [name, hue]] of colors.entries()) {
+      "@name": [
+         @for (const [shadeIndex, lightness] of shades.entries()) {
+         "hsl(@hue, 80%, @(lightness)%)"@separator(shadeIndex, shades.length)
+         }
+      ]@separator(colorIndex, colors.length)
+      }
+   }
+}

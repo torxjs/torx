@@ -1,0 +1,55 @@
+@{
+   // Functions build reusable pieces. A literal @ is written twice, as in @@media.
+   interface Drink {
+      name: string;
+      price: number;
+      isNew?: boolean;
+   }
+
+   const title = "Coffee Menu";
+   const accent = "#7c3f00";
+
+   const drinks: Drink[] = [
+      { name: "Espresso", price: 3 },
+      { name: "Flat White", price: 4.5, isNew: true },
+      { name: "Cold Brew", price: 4 },
+   ];
+
+   const formatPrice = (price: number) => `$${price.toFixed(2)}`;
+}
+@function badge(label: string) {<strong class="badge">@label</strong>}
+<!doctype html>
+<html lang="en">
+   <head>
+      <meta charset="utf-8" />
+      <title>@title</title>
+      <style>
+         h1 {
+            color: @accent;
+         }
+
+         .badge {
+            color: green;
+         }
+
+         @@media print {
+            h1 {
+               color: black;
+            }
+         }
+      </style>
+   </head>
+   <body>
+      <h1>@title</h1>
+      <ul>
+         @for (const drink of drinks) {
+         <li>
+            @drink.name: @formatPrice(drink.price)
+            @if (drink.isNew) {
+            @badge("New")
+            }
+         </li>
+         }
+      </ul>
+   </body>
+</html>

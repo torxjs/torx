@@ -1,0 +1,31 @@
+@{
+   // One list of tables creates every statement, so shared columns are written once.
+   interface Table {
+      name: string;
+      columns: string[];
+      indexes?: string[];
+   }
+
+   const tables: Table[] = [
+      { name: "authors", columns: ["name TEXT NOT NULL"] },
+      {
+         name: "books",
+         columns: ["title TEXT NOT NULL", "author_id INTEGER NOT NULL REFERENCES authors (id)"],
+         indexes: ["author_id"],
+      },
+   ];
+}
+@for (const table of tables) {
+CREATE TABLE @table.name (
+   id INTEGER PRIMARY KEY,
+   @for (const column of table.columns) {
+   @column,
+   }
+   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+@for (const column of table.indexes ?? []) {
+CREATE INDEX @(table.name)_@(column)_index ON @table.name (@column);
+
+}
+}
