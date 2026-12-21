@@ -274,6 +274,14 @@ function contentIndent(content: string): number | undefined {
 }
 
 /**
+ * Length of a newline at the start of the text and one blank line after it, or 0.
+ */
+function separatorLength(text: string): number {
+   const match = text.match(/^\r?\n(?:[ \t]*\r?\n)?/);
+   return match ? match[0].length : 0;
+}
+
+/**
  * Length of a newline at the start of the text, or 0.
  */
 function newlineLength(text: string): number {
@@ -316,6 +324,14 @@ async function transpile(source: string, context: TranspileContext): Promise<str
          dedent: dedent + Math.max(0, extraIndent),
          startsLine,
       });
+   };
+   // Length of the line breaks to drop after a block that prints nothing itself. On its own line, that
+   // includes one blank line, so the space that sets code apart in the template is not in the output.
+   const silentBlockEnding = (symbolPos: number, end: number): number => {
+      const lineStart = source.lastIndexOf("\n", symbolPos - 1) + 1;
+      const isOnOwnLine = source.substring(lineStart, symbolPos).trim() === "";
+      const following = source.substring(end);
+      return isOnOwnLine ? separatorLength(following) : newlineLength(following);
    };
    // Drop the indentation before a block that starts its own line, so it is not repeated in the output
    const dropIndent = (symbolPos: number): void => {
@@ -390,7 +406,7 @@ async function transpile(source: string, context: TranspileContext): Promise<str
             const block = pairAt(index, "code");
             output += "`); " + block.substring(1, block.length - 1) + " print(`";
             index += block.length;
-            index += newlineLength(source.substring(index));
+            index += silentBlockEnding(symbolPos, index);
             break;
          }
          default: {
@@ -463,7 +479,7 @@ async function transpile(source: string, context: TranspileContext): Promise<str
                      break;
                   }
                }
-               index += newlineLength(source.substring(index));
+               index += word === "function" ? silentBlockEnding(symbolPos, index) : newlineLength(source.substring(index));
             } else if (word === "include") {
                // Include another template
                const argsIndex = index + word.length;

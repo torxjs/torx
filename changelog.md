@@ -8,6 +8,7 @@ Breaking changes:
 - `0` and `false` now print as `0` and `false` instead of nothing. Only `undefined` and `null` print as empty text.
 - Block whitespace: the newline after `{`, the indentation before `}` and the indentation before a block on its own line are removed for `if`, `else`, `for`, `while`, `try` and `function` blocks alike.
 - Block indentation: the content of a block lines up with the block itself, so indenting content inside `@if` or `@for` no longer adds indentation to the output.
+- Blank lines: one blank line after a code block or function on its own line is not printed. Leave two to keep one.
 - The command line exits with code 1 on errors and writes them to stderr.
 
 Fixes:
