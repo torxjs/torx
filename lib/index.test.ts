@@ -430,15 +430,64 @@ describe("compile", () => {
          await torxTest({
             template: joinLines("<ul>", "@for (const item of list) {", "   <li>@item</li>", "}", "</ul>"),
             data: { list: [1, 2] },
+            output: joinLines("<ul>", "<li>1</li>", "<li>2</li>", "</ul>"),
+         });
+      });
+
+      it("lines up the content of a block with the block", async () => {
+         await torxTest({
+            template: joinLines("<ul>", "   @for (const item of list) {", "      <li>@item</li>", "   }", "</ul>"),
+            data: { list: [1, 2] },
             output: joinLines("<ul>", "   <li>1</li>", "   <li>2</li>", "</ul>"),
          });
       });
 
-      it("drops the indentation before a block", async () => {
+      it("lines up nested blocks and keeps deeper indentation", async () => {
          await torxTest({
-            template: joinLines("<ul>", "   @for (const item of list) {", "      <li>@item</li>", "   }", "</ul>"),
+            template: joinLines(
+               "a:",
+               "  @for (const item of list) {",
+               "    @item:",
+               "      @if (item > 1) {",
+               "        b: 1",
+               "          c: 2",
+               "      } else {",
+               "          d: 3",
+               "      }",
+               "    e: 4",
+               "  }",
+            ),
             data: { list: [1, 2] },
-            output: joinLines("<ul>", "      <li>1</li>", "      <li>2</li>", "</ul>"),
+            output: joinLines("a:", "  1:", "    d: 3", "  e: 4", "  2:", "    b: 1", "      c: 2", "  e: 4", ""),
+         });
+      });
+
+      it("measures indentation from template text only", async () => {
+         await torxTest({
+            template: joinLines(
+               "@if (true) {",
+               "   @{ const text = `x",
+               "  y`; }",
+               "   @text",
+               "   @* a comment",
+               "at the edge *@",
+               "}",
+            ),
+            output: joinLines("x", "  y", "", ""),
+         });
+      });
+
+      it("never adds indentation or removes text", async () => {
+         await torxTest({
+            template: joinLines("    @if (true) {", "  a", "b", "    }", "@if (true) {c", "   d}"),
+            output: joinLines("  a", "b", "c", "   d"),
+         });
+      });
+
+      it("lines up content indented with tabs", async () => {
+         await torxTest({
+            template: joinLines("<a>", "\t@if (true) {", "\t\t<b/>", "\t}", "</a>"),
+            output: joinLines("<a>", "\t<b/>", "</a>"),
          });
       });
 

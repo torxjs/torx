@@ -68,7 +68,7 @@ Inside a code block, call `print()` to add text to the output.
 </ul>
 ```
 
-The newline after `{` and the indentation before `}` are removed, so blocks line up with the surrounding text.
+The newline after `{` and the indentation before `}` are removed, and the content of a block lines up with the block itself. In whitespace-sensitive files such as YAML, indent the block to where its content belongs.
 
 ### Functions
 

@@ -205,6 +205,10 @@ interface TranspileContext {
    root: string;
    /** Index of the current text within root. */
    offset: number;
+   /** Number of characters to remove from the start of each line, so block content lines up with its block. */
+   dedent?: number;
+   /** Whether the current text begins at the start of a line. */
+   startsLine?: boolean;
 }
 
 /**
@@ -220,6 +224,53 @@ function escapeText(text: string): string {
  */
 function trimBlockContent(content: string): string {
    return content.replace(/^\r?\n/, "").replace(/(\r?\n)[ \t]*$/, "$1");
+}
+
+/**
+ * Remove up to `dedent` characters of indentation from each line of template text.
+ * @param {boolean} startsLine - whether the text begins at the start of a line
+ */
+function dedentText(text: string, dedent: number, startsLine: boolean): string {
+   if (dedent === 0) {
+      return text;
+   }
+   const indent = `[ \\t]{1,${dedent}}`;
+   const dedented = text.replace(new RegExp(`\\n${indent}`, "g"), "\n");
+   return startsLine ? dedented.replace(new RegExp(`^${indent}`), "") : dedented;
+}
+
+/**
+ * Indentation of the line that contains the index.
+ */
+function indentAt(text: string, index: number): number {
+   const lineStart = text.lastIndexOf("\n", index - 1) + 1;
+   return text.substring(lineStart).search(/[^ \t]|$/);
+}
+
+/**
+ * Smallest indentation of the lines in a block's content, or undefined when it has no lines of its own.
+ * Blank lines are ignored, and so are lines inside code and comments, which are not template text.
+ */
+function contentIndent(content: string): number | undefined {
+   let smallest: number | undefined;
+   let index = 0;
+   while (index < content.length) {
+      const char = content.charAt(index);
+      if (char === "@") {
+         index += skipTextExpression(content.substring(index));
+         continue;
+      }
+      index++;
+      if (char === "\n") {
+         const [indent] = content.substring(index).match(/^[ \t]*/) ?? [""];
+         const nextChar = content.charAt(index + indent.length);
+         const isBlank = nextChar === "" || nextChar === "\r" || nextChar === "\n";
+         if (!isBlank) {
+            smallest = Math.min(smallest ?? indent.length, indent.length);
+         }
+      }
+   }
+   return smallest;
 }
 
 /**
@@ -244,13 +295,34 @@ async function transpile(source: string, context: TranspileContext): Promise<str
          throw fail(error instanceof Error ? error.message : String(error), index);
       }
    };
-   const nested = (content: string, offset: number): Promise<string> =>
-      transpile(content, { ...context, offset: context.offset + offset });
+   const dedent = context.dedent ?? 0;
+   // Text of the output between two indexes, without the indentation that belongs to the surrounding blocks
+   const textBetween = (start: number, end?: number): string => {
+      const startsLine = start === 0 ? context.startsLine === true : source.charAt(start - 1) === "\n";
+      return dedentText(source.substring(start, end), dedent, startsLine);
+   };
+   // Transpile the text between a pair of brackets, lined up with the block that starts at symbolPos
+   const nested = (bracketPair: string, bracketIndex: number, symbolPos: number): Promise<string> => {
+      const inner = bracketPair.substring(1, bracketPair.length - 1);
+      const startsLine = newlineLength(inner) > 0;
+      const blockIndent = indentAt(source, symbolPos);
+      // Content that starts right after the bracket is not laid out as a block, so it stays as written
+      const isOnOwnLines = /^[ \t]*\r?\n/.test(inner);
+      const innerIndent = isOnOwnLines ? contentIndent(inner) : undefined;
+      const extraIndent = innerIndent === undefined ? 0 : innerIndent - blockIndent;
+      return transpile(trimBlockContent(inner), {
+         ...context,
+         offset: context.offset + bracketIndex + 1,
+         dedent: dedent + Math.max(0, extraIndent),
+         startsLine,
+      });
+   };
    // Drop the indentation before a block that starts its own line, so it is not repeated in the output
    const dropIndent = (symbolPos: number): void => {
       const lineStart = source.lastIndexOf("\n", symbolPos - 1) + 1;
-      const indent = source.substring(lineStart, symbolPos);
-      if (indent.length > 0 && /^[ \t]+$/.test(indent) && output.endsWith(indent)) {
+      const sourceIndent = source.substring(lineStart, symbolPos);
+      const indent = sourceIndent.substring(dedent);
+      if (indent.length > 0 && /^[ \t]+$/.test(sourceIndent) && output.endsWith(indent)) {
          output = output.slice(0, -indent.length);
       }
    };
@@ -264,13 +336,13 @@ async function transpile(source: string, context: TranspileContext): Promise<str
       const symbolPos = source.indexOf("@", index);
       if (symbolPos < 0) {
          if (commentDepth === 0) {
-            output += escapeText(source.substring(index));
+            output += escapeText(textBetween(index));
          }
          index = source.length;
          break;
       }
       if (commentDepth === 0) {
-         output += escapeText(source.substring(index, symbolPos));
+         output += escapeText(textBetween(index, symbolPos));
       }
       index = symbolPos + 1;
       const char = source.charAt(index);
@@ -346,9 +418,8 @@ async function transpile(source: string, context: TranspileContext): Promise<str
                }
                const controlText = source.substring(index, openBracketIndex);
                const bracketPair = pairAt(openBracketIndex, "text");
-               const content = trimBlockContent(bracketPair.substring(1, bracketPair.length - 1));
                index = openBracketIndex + bracketPair.length;
-               const script = await nested(content, openBracketIndex + 1);
+               const script = await nested(bracketPair, openBracketIndex, symbolPos);
 
                switch (word) {
                   case "function": {
@@ -378,8 +449,7 @@ async function transpile(source: string, context: TranspileContext): Promise<str
                         }
                         const nextText = source.substring(index, nextBracketIndex);
                         const nextPair = pairAt(nextBracketIndex, "text");
-                        const nextContent = trimBlockContent(nextPair.substring(1, nextPair.length - 1));
-                        const nextScript = await nested(nextContent, nextBracketIndex + 1);
+                        const nextScript = await nested(nextPair, nextBracketIndex, symbolPos);
                         output += nextText + `{ print(${nextScript}); }`;
                         index = nextBracketIndex + nextPair.length;
                         continuation = source.substring(index).match(CONTINUATION_PATTERN);
