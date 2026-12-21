@@ -1,24 +1,24 @@
 @{
-  // The content of a block lines up with the block, so @for and @if sit where their content belongs.
-  const environment: string = "development";
-  const isDevelopment = environment === "development";
+   // The content of a block lines up with the block, so @for and @if sit where their content belongs.
+   const environment: string = "development";
+   const isDevelopment = environment === "development";
 
-  const services = [
-    { name: "web", image: "node:24", port: 3000 },
-    { name: "database", image: "postgres:17", port: 5432 },
-  ];
+   const services = [
+      { name: "web", image: "node:24", port: 3000 },
+      { name: "database", image: "postgres:17", port: 5432 },
+   ];
 }
 services:
-@for (const service of services) {
-  @service.name:
-  image: @service.image
-  ports:
-  - "@service.port:@service.port"
-  environment:
-  APP_ENV: @environment
-  @if (isDevelopment) {
-    restart: "no"
-  } else {
-    restart: always
+  @for (const service of services) {
+    @service.name:
+      image: @service.image
+      ports:
+        - "@service.port:@service.port"
+      environment:
+        APP_ENV: @environment
+      @if (isDevelopment) {
+        restart: "no"
+      } else {
+        restart: always
+      }
   }
-}

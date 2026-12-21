@@ -1,0 +1,15 @@
+services:
+  web:
+    image: node:24
+    ports:
+      - "3000:3000"
+    environment:
+      APP_ENV: development
+    restart: "no"
+  database:
+    image: postgres:17
+    ports:
+      - "5432:5432"
+    environment:
+      APP_ENV: development
+    restart: "no"

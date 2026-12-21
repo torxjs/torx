@@ -1,0 +1,11 @@
+
+COFFEE SHOP
+================================
+2 x Espresso                6.00
+1 x Flat White              4.50
+--------------------------------
+Subtotal                   10.50
+Tax                         0.74
+Total                      11.24
+
+Questions? Email hello@example.com

@@ -30,6 +30,7 @@
       "start": "node ./dist/cli.js",
       "build": "tsc",
       "test": "jest",
+      "examples": "npm run build && node scripts/build-examples.mjs",
       "test:watch": "jest --watchAll --verbose",
       "pretty": "npx prettier --write .",
       "prepublishOnly": "npm run build && npm test"
