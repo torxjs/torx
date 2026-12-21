@@ -1,0 +1,24 @@
+@{
+   const imageSize: number = 200;
+   const rainbowHues: number[] = [0, 30, 60, 120, 240, 275, 300];
+   const stripeHeight: number = imageSize / rainbowHues.length;
+}
+
+<svg
+   xmlns="http://www.w3.org/2000/svg"
+   width="@imageSize"
+   height="@imageSize"
+   >
+
+   @for (let index = 0; index < rainbowHues.length; index++) {
+      <rect
+         id="stripe-@index"
+         x="0"
+         y="@(index * stripeHeight)"
+         width="@imageSize"
+         height="@stripeHeight"
+         fill="hsl(@rainbowHues[index], 100%, 50%)"
+         />
+   }
+
+</svg>
