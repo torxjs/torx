@@ -473,7 +473,7 @@ describe("compile", () => {
                "at the edge *@",
                "}",
             ),
-            output: joinLines("x", "  y", "", ""),
+            output: joinLines("x", "  y", ""),
          });
       });
 
@@ -502,6 +502,27 @@ describe("compile", () => {
          await torxTest({
             template: joinLines("@{ const a = 1; }", "", "", "@if (a) {", "@a", "}", "", "b"),
             output: joinLines("", "1", "", "b"),
+         });
+      });
+
+      it("drops comments on their own line, with one blank line after them", async () => {
+         await torxTest({
+            template: joinLines("@/ a", "", "<a>", "   @/ b", "   @* c", "@* d *@ *@", "   <b/>", "", "@/ e", "", "</a>", "@/ f"),
+            output: joinLines("<a>", "   <b/>", "", "</a>", ""),
+         });
+      });
+
+      it("drops comments inside blocks and with windows line endings", async () => {
+         await torxTest({
+            template: "a\r\n@/ b\r\n@if (true) {\r\n   @/ c\r\n   d\r\n}\r\n",
+            output: "a\r\nd\r\n",
+         });
+      });
+
+      it("keeps the line when a comment shares it", async () => {
+         await torxTest({
+            template: joinLines("a @/ b", "", "   @* c *@ d", "@if (true) {@/ e", "f}"),
+            output: joinLines("a ", "", "    d", "", "f"),
          });
       });
 

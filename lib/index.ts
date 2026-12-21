@@ -328,10 +328,23 @@ async function transpile(source: string, context: TranspileContext): Promise<str
    // Length of the line breaks to drop after a block that prints nothing itself. On its own line, that
    // includes one blank line, so the space that sets code apart in the template is not in the output.
    const silentBlockEnding = (symbolPos: number, end: number): number => {
-      const lineStart = source.lastIndexOf("\n", symbolPos - 1) + 1;
-      const isOnOwnLine = source.substring(lineStart, symbolPos).trim() === "";
       const following = source.substring(end);
-      return isOnOwnLine ? separatorLength(following) : newlineLength(following);
+      return startsOwnLine(symbolPos) ? separatorLength(following) : newlineLength(following);
+   };
+   // Whether only indentation comes before the symbol on its line
+   const startsOwnLine = (symbolPos: number): boolean => {
+      const lineStart = source.lastIndexOf("\n", symbolPos - 1) + 1;
+      const isLineStart = lineStart > 0 || (context.startsLine ?? true);
+      return isLineStart && source.substring(lineStart, symbolPos).trim() === "";
+   };
+   // Drop the line of a comment that has nothing else on it. Returns the length of the line breaks to skip.
+   const dropCommentLine = (symbolPos: number, end: number): number => {
+      const isAlone = startsOwnLine(symbolPos) && /^(\r?\n|$)/.test(source.substring(end));
+      if (!isAlone) {
+         return 0;
+      }
+      dropIndent(symbolPos);
+      return separatorLength(source.substring(end));
    };
    // Drop the indentation before a block that starts its own line, so it is not repeated in the output
    const dropIndent = (symbolPos: number): void => {
@@ -376,6 +389,9 @@ async function transpile(source: string, context: TranspileContext): Promise<str
          if (source.charAt(symbolPos - 1) === "*") {
             // End multiline comment
             commentDepth--;
+            if (commentDepth === 0) {
+               index += dropCommentLine(commentStart, index);
+            }
          }
          continue;
       }
@@ -391,6 +407,11 @@ async function transpile(source: string, context: TranspileContext): Promise<str
             // Single line comment
             const endOfLine = source.indexOf("\n", index);
             index = endOfLine < 0 ? source.length : endOfLine;
+            // A Windows line ending starts one character before the newline
+            if (source.charAt(index - 1) === "\r") {
+               index--;
+            }
+            index += dropCommentLine(symbolPos, index);
             break;
          }
          case "(": {

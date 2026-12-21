@@ -70,7 +70,7 @@ Inside a code block, call `print()` to add text to the output.
 
 The newline after `{` and the indentation before `}` are removed, and the content of a block lines up with the block itself. In whitespace-sensitive files such as YAML, indent the block to where its content belongs.
 
-Code blocks and functions print nothing themselves, so one blank line after them is dropped too. Leave two to keep one in the output.
+Code blocks, functions and comments print nothing themselves. On their own lines they leave nothing behind, and one blank line after them is dropped too. Leave two to keep one in the output.
 
 ### Functions
 
