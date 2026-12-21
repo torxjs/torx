@@ -14,9 +14,9 @@
       },
       {
          "label": "TypeScript | Watch",
-         "detail": "tsc -w",
+         "detail": "tsc -w -p tsconfig.build.json",
          "type": "typescript",
-         "tsconfig": "tsconfig.json",
+         "tsconfig": "tsconfig.build.json",
          "option": "watch",
          "problemMatcher": ["$tsc-watch"],
          "group": {

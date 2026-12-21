@@ -72,6 +72,8 @@ The newline after `{` and the indentation before `}` are removed, and the conten
 
 Code blocks, functions and comments print nothing themselves. On their own lines they leave nothing behind, and one blank line after them is dropped too. Leave two to keep one in the output.
 
+When a function call or `@include` starts a line, everything it prints is indented to match that line.
+
 ### Functions
 
 Define reusable pieces with typed parameters. Functions can be nested and can contain any other block.

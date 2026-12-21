@@ -102,7 +102,8 @@ export async function compile(torx: string, data: any = {}, filePath = ""): Prom
    if (!torx.includes("@")) {
       return torx;
    }
-   const script = await transpile(torx, { filePath, root: torx, offset: 0 });
+   const functionNames = new Set(Array.from(torx.matchAll(FUNCTION_NAME_PATTERN), match => match[1]));
+   const script = await transpile(torx, { filePath, root: torx, offset: 0, functionNames });
    const filePathLiteral = JSON.stringify(filePath);
    const input = [
       "return (async () => {",
@@ -110,7 +111,7 @@ export async function compile(torx: string, data: any = {}, filePath = ""): Prom
       "let __output = ''; ",
       "const print = (text) => { __output += text; return text; }; ",
       "const __value = async (value) => (await value) ?? ''; ",
-      `const __include = (path, data = {}) => __data.compileFile(path, data, ${filePathLiteral}); `,
+      `const __include = async (path, data = {}) => __data.dropLastNewline(await __data.compileFile(path, data, ${filePathLiteral})); `,
       `const file = (path, encoding) => __data.readFile(path, encoding, ${filePathLiteral}); `,
       "print(" + script + "); ",
       "return __output; ",
@@ -130,7 +131,7 @@ export async function compile(torx: string, data: any = {}, filePath = ""): Prom
    }
    const torxFunction = new AsyncFunction("__data", result.outputText);
    try {
-      return await torxFunction({ data: data ?? {}, compileFile, readFile });
+      return await torxFunction({ data: data ?? {}, compileFile, readFile, dropLastNewline, indentLines });
    } catch (error) {
       if (error instanceof TorxError && !error.fileName && filePath) {
          error.fileName = filePath;
@@ -198,6 +199,9 @@ function generateScriptVariables(data: any): string {
    return output;
 }
 
+/** Matches the name in `@function name(...)`. */
+const FUNCTION_NAME_PATTERN = /@function\s+([A-Za-z_$][\w$]*)/g;
+
 /** Where a piece of template text sits inside the original source. */
 interface TranspileContext {
    filePath: string;
@@ -205,6 +209,8 @@ interface TranspileContext {
    root: string;
    /** Index of the current text within root. */
    offset: number;
+   /** Names of the functions declared with @function in this template. */
+   functionNames: Set<string>;
    /** Number of characters to remove from the start of each line, so block content lines up with its block. */
    dedent?: number;
    /** Whether the current text begins at the start of a line. */
@@ -274,6 +280,21 @@ function contentIndent(content: string): number | undefined {
 }
 
 /**
+ * Remove one newline from the end of the text. Functions and includes are printed in the middle of a line,
+ * which has its own line ending, so theirs would leave an empty line.
+ */
+function dropLastNewline(text: string): string {
+   return text.replace(/\r?\n$/, "");
+}
+
+/**
+ * Indent every line after the first, which is already indented by the template. Blank lines stay empty.
+ */
+function indentLines(text: string, indent: string): string {
+   return String(text).replace(/\n(?=[^\r\n])/g, () => "\n" + indent);
+}
+
+/**
  * Length of a newline at the start of the text and one blank line after it, or 0.
  */
 function separatorLength(text: string): number {
@@ -336,6 +357,15 @@ async function transpile(source: string, context: TranspileContext): Promise<str
       const lineStart = source.lastIndexOf("\n", symbolPos - 1) + 1;
       const isLineStart = lineStart > 0 || (context.startsLine ?? true);
       return isLineStart && source.substring(lineStart, symbolPos).trim() === "";
+   };
+   // Line up the output of a function or include with the line it starts, however many lines it prints
+   const linedUp = (expression: string, symbolPos: number): string => {
+      const lineStart = source.lastIndexOf("\n", symbolPos - 1) + 1;
+      const indent = source.substring(lineStart, symbolPos).substring(dedent);
+      if (indent === "" || !startsOwnLine(symbolPos)) {
+         return expression;
+      }
+      return `__data.indentLines(${expression}, ${JSON.stringify(indent)})`;
    };
    // Drop the line of a comment that has nothing else on it. Returns the length of the line breaks to skip.
    const dropCommentLine = (symbolPos: number, end: number): number => {
@@ -461,11 +491,13 @@ async function transpile(source: string, context: TranspileContext): Promise<str
                switch (word) {
                   case "function": {
                      // Functions collect their own output and return it
+                     const endsOnOwnLine = /\n[ \t]*\}$/.test(bracketPair);
+                     const result = endsOnOwnLine ? "__data.dropLastNewline(__output)" : "__output";
                      output +=
                         "`); async " +
                         controlText +
                         "{ let __output = ''; const print = (text) => { __output += text; return text; }; " +
-                        `print(${script}); return __output; } print(\``;
+                        `print(${script}); return ${result}; } print(\``;
                      break;
                   }
                   case "if":
@@ -508,13 +540,15 @@ async function transpile(source: string, context: TranspileContext): Promise<str
                   throw fail("Expecting ( after @include", argsIndex);
                }
                const args = pairAt(argsIndex, "code");
-               output += "` + (await __include" + args + ") + `";
+               output += "` + " + linedUp("(await __include" + args + ")", symbolPos) + " + `";
                index = argsIndex + args.length;
             } else {
                // Implicit expression: @name, @name.first, @list[0], @fn(arg)
                const chain = getVariable(source.substring(index + word.length));
                const expression = word + chain;
-               output += `\` + (await __value(typeof ${word} !== 'undefined' ? (${expression}) : undefined)) + \``;
+               const value = `(await __value(typeof ${word} !== 'undefined' ? (${expression}) : undefined))`;
+               const isFunctionCall = context.functionNames.has(word) && chain.startsWith("(");
+               output += "` + " + (isFunctionCall ? linedUp(value, symbolPos) : value) + " + `";
                index += expression.length;
             }
             break;

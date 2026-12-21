@@ -4,11 +4,11 @@
       "module": "CommonJS",
       "rootDir": "lib",
       "outDir": "dist",
+      "types": ["node", "jest"],
       "strict": true,
       "removeComments": false,
       "declaration": true,
       "skipLibCheck": true
    },
-   "include": ["lib/**/*.ts"],
-   "exclude": ["lib/**/*.test.ts"]
+   "include": ["lib/**/*.ts"]
 }

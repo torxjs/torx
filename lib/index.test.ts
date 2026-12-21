@@ -1,6 +1,13 @@
-import { compile, TorxError } from "./index";
+import { compile, compileFile, TorxError } from "./index";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 
-async function torxTest(object: { template: string | string[]; data?: object; output: string }): Promise<void> {
+async function torxTest(object: {
+   template: string | string[];
+   data?: object;
+   output: string;
+}): Promise<void> {
    let template: string;
    if (Array.isArray(object.template)) {
       template = object.template.join("");
@@ -180,7 +187,8 @@ describe("compile", () => {
 
       it("compact if else if else", async () => {
          await torxTest({
-            template: "@if(condition){Hello}else if(condition2){Goodbye}else{Finally}",
+            template:
+               "@if(condition){Hello}else if(condition2){Goodbye}else{Finally}",
             data: { condition: false, condition2: false },
             output: "Finally",
          });
@@ -240,7 +248,8 @@ describe("compile", () => {
    describe("function", () => {
       it("compact function only", async () => {
          await torxTest({
-            template: "@function button(label:string){<button>@label</button>}@button('Hello')",
+            template:
+               "@function button(label:string){<button>@label</button>}@button('Hello')",
             data: { condition: true },
             output: "<button>Hello</button>",
          });
@@ -361,42 +370,48 @@ describe("compile", () => {
    describe("nested blocks", () => {
       it("function inside function", async () => {
          await torxTest({
-            template: "@function outer(a: string) {@function inner(b: string) {<i>@b</i>}<o>@inner(a)</o>}@outer('x')",
+            template:
+               "@function outer(a: string) {@function inner(b: string) {<i>@b</i>}<o>@inner(a)</o>}@outer('x')",
             output: "<o><i>x</i></o>",
          });
       });
 
       it("if inside function", async () => {
          await torxTest({
-            template: "@function f(a: boolean) {@if (a) {yes} else {no}}@f(true)@f(false)",
+            template:
+               "@function f(a: boolean) {@if (a) {yes} else {no}}@f(true)@f(false)",
             output: "yesno",
          });
       });
 
       it("for inside function", async () => {
          await torxTest({
-            template: "@function f(n: number) {@for (let i = 0; i < n; i++) {<li>@i</li>}}@f(3)",
+            template:
+               "@function f(n: number) {@for (let i = 0; i < n; i++) {<li>@i</li>}}@f(3)",
             output: "<li>0</li><li>1</li><li>2</li>",
          });
       });
 
       it("if inside for", async () => {
          await torxTest({
-            template: "@for (let i = 0; i < 3; i++) {@if (i % 2) {odd} else {even}}",
+            template:
+               "@for (let i = 0; i < 3; i++) {@if (i % 2) {odd} else {even}}",
             output: "evenoddeven",
          });
       });
 
       it("for inside for", async () => {
          await torxTest({
-            template: "@for (let i = 0; i < 2; i++) {@for (let j = 0; j < 2; j++) {[@i,@j]}}",
+            template:
+               "@for (let i = 0; i < 2; i++) {@for (let j = 0; j < 2; j++) {[@i,@j]}}",
             output: "[0,0][0,1][1,0][1,1]",
          });
       });
 
       it("include inside function", async () => {
          await torxTest({
-            template: "@function f(title: string) {<b>@include('./test/test.torx', { title })</b>}@f('A')@f('B')",
+            template:
+               "@function f(title: string) {<b>@include('./test/test.torx', { title })</b>}@f('A')@f('B')",
             output: "<b><h1>A</h1></b><b><h1>B</h1></b>",
          });
       });
@@ -428,7 +443,13 @@ describe("compile", () => {
    describe("whitespace", () => {
       it("trims the newline after the opening bracket and the indent before the closing bracket", async () => {
          await torxTest({
-            template: joinLines("<ul>", "@for (const item of list) {", "   <li>@item</li>", "}", "</ul>"),
+            template: joinLines(
+               "<ul>",
+               "@for (const item of list) {",
+               "   <li>@item</li>",
+               "}",
+               "</ul>",
+            ),
             data: { list: [1, 2] },
             output: joinLines("<ul>", "<li>1</li>", "<li>2</li>", "</ul>"),
          });
@@ -436,9 +457,20 @@ describe("compile", () => {
 
       it("lines up the content of a block with the block", async () => {
          await torxTest({
-            template: joinLines("<ul>", "   @for (const item of list) {", "      <li>@item</li>", "   }", "</ul>"),
+            template: joinLines(
+               "<ul>",
+               "   @for (const item of list) {",
+               "      <li>@item</li>",
+               "   }",
+               "</ul>",
+            ),
             data: { list: [1, 2] },
-            output: joinLines("<ul>", "   <li>1</li>", "   <li>2</li>", "</ul>"),
+            output: joinLines(
+               "<ul>",
+               "   <li>1</li>",
+               "   <li>2</li>",
+               "</ul>",
+            ),
          });
       });
 
@@ -458,7 +490,17 @@ describe("compile", () => {
                "  }",
             ),
             data: { list: [1, 2] },
-            output: joinLines("a:", "  1:", "    d: 3", "  e: 4", "  2:", "    b: 1", "      c: 2", "  e: 4", ""),
+            output: joinLines(
+               "a:",
+               "  1:",
+               "    d: 3",
+               "  e: 4",
+               "  2:",
+               "    b: 1",
+               "      c: 2",
+               "  e: 4",
+               "",
+            ),
          });
       });
 
@@ -479,35 +521,200 @@ describe("compile", () => {
 
       it("never adds indentation or removes text", async () => {
          await torxTest({
-            template: joinLines("    @if (true) {", "  a", "b", "    }", "@if (true) {c", "   d}"),
+            template: joinLines(
+               "    @if (true) {",
+               "  a",
+               "b",
+               "    }",
+               "@if (true) {c",
+               "   d}",
+            ),
             output: joinLines("  a", "b", "c", "   d"),
          });
       });
 
       it("lines up content indented with tabs", async () => {
          await torxTest({
-            template: joinLines("<a>", "\t@if (true) {", "\t\t<b/>", "\t}", "</a>"),
+            template: joinLines(
+               "<a>",
+               "\t@if (true) {",
+               "\t\t<b/>",
+               "\t}",
+               "</a>",
+            ),
             output: joinLines("<a>", "\t<b/>", "</a>"),
          });
       });
 
       it("drops one blank line after code blocks and functions", async () => {
          await torxTest({
-            template: joinLines("@{ const a = 1; }", "", "@function b() {", "b", "}", "", "<a>", "", "  @{ a; }", "", "@a"),
+            template: joinLines(
+               "@{ const a = 1; }",
+               "",
+               "@function b() {",
+               "b",
+               "}",
+               "",
+               "<a>",
+               "",
+               "  @{ a; }",
+               "",
+               "@a",
+            ),
             output: joinLines("<a>", "", "1"),
          });
       });
 
+      it("does not leave an empty line after a function call", async () => {
+         await torxTest({
+            template: joinLines(
+               "@function a(b: string) {",
+               "   <b>@b</b>",
+               "}",
+               "@function c(d: boolean) {",
+               "   @if (d) {",
+               "      yes",
+               "   }",
+               "}",
+               "<p>",
+               '   @a("1")',
+               "   @c(true)",
+               "",
+               "</p>",
+            ),
+            output: joinLines("<p>", "   <b>1</b>", "   yes", "", "</p>"),
+         });
+      });
+
+      it("lines up every line of a function with its call", async () => {
+         await torxTest({
+            template: joinLines(
+               "@function item(name: string) {",
+               "  @name:",
+               "    a: 1",
+               "",
+               "    b: 2",
+               "}",
+               "@function group() {",
+               "  group:",
+               '    @item("x")',
+               "}",
+               "root:",
+               "  @group()",
+               "  @if (true) {",
+               '    @item("y")',
+               "  }",
+               '@item("z")',
+            ),
+            output: joinLines(
+               "root:",
+               "  group:",
+               "    x:",
+               "      a: 1",
+               "",
+               "      b: 2",
+               "  y:",
+               "    a: 1",
+               "",
+               "    b: 2",
+               "z:",
+               "  a: 1",
+               "",
+               "  b: 2",
+            ),
+         });
+      });
+
+      it("leaves calls in the middle of a line and other values as they are", async () => {
+         await torxTest({
+            template: joinLines(
+               "@function a() {",
+               "b",
+               "c",
+               "}",
+               "  <p>@a()</p>",
+               "  @text",
+            ),
+            data: { text: "d\ne" },
+            output: joinLines("  <p>b", "c</p>", "  d", "e"),
+         });
+      });
+
+      it("keeps a newline printed at the end of a function on one line", async () => {
+         await torxTest({
+            template: "@function a(b: string) {@b}[@a('1\\n')]",
+            output: "[1\n]",
+         });
+      });
+
+      it("does not leave an empty line after an include", async () => {
+         const directory = fs.mkdtempSync(path.join(os.tmpdir(), "torx-"));
+         const write = (name: string, text: string) =>
+            fs.writeFileSync(path.join(directory, name), text);
+
+         write("button.torx", "<button>@label</button>\n");
+         write("windows.torx", "a\r\n\r\nb\r\n");
+         write(
+            "page.torx",
+            joinLines(
+               "@function button(label: string) {",
+               '   @include("button.torx", { label })',
+               "}",
+               "<p>",
+               '   @button("A")',
+               '   @include("button.torx", { label: "B" })',
+               '   @include("windows.torx")',
+               "</p>",
+            ),
+         );
+
+         const output = compileFile(path.join(directory, "page.torx"));
+
+         await expect(output).resolves.toBe(
+            joinLines(
+               "<p>",
+               "   <button>A</button>",
+               "   <button>B</button>",
+               "   a\r\n\r\n   b",
+               "</p>",
+            ),
+         );
+
+         fs.rmSync(directory, { recursive: true, force: true });
+      });
+
       it("keeps a second blank line, and blank lines after other blocks", async () => {
          await torxTest({
-            template: joinLines("@{ const a = 1; }", "", "", "@if (a) {", "@a", "}", "", "b"),
+            template: joinLines(
+               "@{ const a = 1; }",
+               "",
+               "",
+               "@if (a) {",
+               "@a",
+               "}",
+               "",
+               "b",
+            ),
             output: joinLines("", "1", "", "b"),
          });
       });
 
       it("drops comments on their own line, with one blank line after them", async () => {
          await torxTest({
-            template: joinLines("@/ a", "", "<a>", "   @/ b", "   @* c", "@* d *@ *@", "   <b/>", "", "@/ e", "", "</a>", "@/ f"),
+            template: joinLines(
+               "@/ a",
+               "",
+               "<a>",
+               "   @/ b",
+               "   @* c",
+               "@* d *@ *@",
+               "   <b/>",
+               "",
+               "@/ e",
+               "",
+               "</a>",
+               "@/ f",
+            ),
             output: joinLines("<a>", "   <b/>", "", "</a>", ""),
          });
       });
@@ -521,7 +728,13 @@ describe("compile", () => {
 
       it("keeps the line when a comment shares it", async () => {
          await torxTest({
-            template: joinLines("a @/ b", "", "   @* c *@ d", "@if (true) {@/ e", "f}"),
+            template: joinLines(
+               "a @/ b",
+               "",
+               "   @* c *@ d",
+               "@if (true) {@/ e",
+               "f}",
+            ),
             output: joinLines("a ", "", "    d", "", "f"),
          });
       });
@@ -549,7 +762,12 @@ describe("compile", () => {
    });
 
    describe("errors", () => {
-      async function expectError(template: string, message: string, line?: number, column?: number) {
+      async function expectError(
+         template: string,
+         message: string,
+         line?: number,
+         column?: number,
+      ) {
          const error = await compile(template).catch(e => e);
          expect(error).toBeInstanceOf(TorxError);
          expect(error.message).toContain(message);

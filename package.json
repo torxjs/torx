@@ -28,7 +28,7 @@
    },
    "scripts": {
       "start": "node ./dist/cli.js",
-      "build": "tsc",
+      "build": "tsc -p tsconfig.build.json",
       "test": "jest",
       "examples": "npm run build && node dist/cli.js examples -o examples/output",
       "test:watch": "jest --watchAll --verbose",

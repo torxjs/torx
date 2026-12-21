@@ -10,6 +10,8 @@ Breaking changes:
 - Block indentation: the content of a block lines up with the block itself, so indenting content inside `@if` or `@for` no longer adds indentation to the output.
 - Blank lines: one blank line after a code block, function or comment on its own line is not printed. Leave two to keep one.
 - Comments on their own line no longer leave an empty line in the output.
+- Functions and `@include` no longer leave an empty line after their content.
+- Functions and `@include` on their own line indent every line they print, not only the first.
 - The command line exits with code 1 on errors and writes them to stderr.
 
 Fixes:
