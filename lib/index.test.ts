@@ -491,6 +491,27 @@ describe("compile", () => {
          });
       });
 
+      it("drops one blank line after code blocks and functions", async () => {
+         await torxTest({
+            template: joinLines("@{ const a = 1; }", "", "@function b() {", "b", "}", "", "<a>", "", "  @{ a; }", "", "@a"),
+            output: joinLines("<a>", "", "1"),
+         });
+      });
+
+      it("keeps a second blank line, and blank lines after other blocks", async () => {
+         await torxTest({
+            template: joinLines("@{ const a = 1; }", "", "", "@if (a) {", "@a", "}", "", "b"),
+            output: joinLines("", "1", "", "b"),
+         });
+      });
+
+      it("keeps blank lines after code in the middle of a line", async () => {
+         await torxTest({
+            template: "a @{ const b = 1; }\n\n@b",
+            output: "a \n1",
+         });
+      });
+
       it("keeps text before an inline block", async () => {
          await torxTest({
             template: "a @if (true) {b}",

@@ -1,5 +1,5 @@
 @{
-   // The XML declaration must be the very first thing in the file, so no blank line follows this block.
+   // The XML declaration must be the very first thing in the output, so the blank line after this block is dropped.
    const site = "https://example.com";
 
    const pages = [
@@ -10,15 +10,16 @@
 
    const formatDate = (date: Date) => date.toISOString().slice(0, 10);
 }
+
 <?xml version="1.0" encoding="UTF-8"?>
-   <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-      @for (const page of pages) {
-         <url>
-            <loc>@site@page.path</loc>
-            <lastmod>@formatDate(page.updated)</lastmod>
-            @if (page.priority !== undefined) {
-               <priority>@page.priority.toFixed(1)</priority>
-            }
-         </url>
-      }
-   </urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+   @for (const page of pages) {
+      <url>
+         <loc>@site@page.path</loc>
+         <lastmod>@formatDate(page.updated)</lastmod>
+         @if (page.priority !== undefined) {
+            <priority>@page.priority.toFixed(1)</priority>
+         }
+      </url>
+   }
+</urlset>

@@ -1,5 +1,6 @@
 @{
    // Plain text has no layout of its own, so padding lines up the columns.
+   // One blank line after this block is dropped, so the second one starts the receipt.
    const width = 32;
    const taxRate = 0.07;
 
