@@ -33,7 +33,7 @@ describe("cli", () => {
       });
 
       it("rejects unknown options and missing option values", () => {
-         expect(() => parseArgs(["--watch", "page.torx"])).toThrow();
+         expect(() => parseArgs(["--unknown", "page.torx"])).toThrow();
          expect(() => parseArgs(["page.torx", "-o"])).toThrow();
          expect(() =>
             parseArgs(["page.torx", "-o", "-d", "data.json"]),
@@ -180,6 +180,88 @@ describe("cli", () => {
             expect(error).toHaveBeenCalledWith(
                expect.stringContaining("No templates"),
             );
+         });
+      });
+
+      describe("with --watch", () => {
+         let controller: AbortController;
+
+         beforeEach(() => {
+            controller = new AbortController();
+         });
+
+         afterEach(() => controller.abort());
+
+         const inside = (name: string) => path.join(directory, name);
+         const write = (name: string, text: string) =>
+            fs.writeFileSync(inside(name), text);
+         const read = (name: string) => fs.readFileSync(inside(name), "utf8");
+         const watch = (...args: string[]) =>
+            run([...args, "--watch"], controller.signal);
+
+         // Resolves when a message that contains the text is printed
+         const printed = (spy: jest.SpyInstance, text: string) =>
+            new Promise<void>(resolve => {
+               spy.mockImplementation((message: string) => {
+                  if (message.includes(text)) {
+                     resolve();
+                  }
+               });
+            });
+
+         it("builds again when the template or an include changes", async () => {
+            write("page.txt.torx", '@include("part.torx") 1');
+            write("part.torx", "a");
+
+            const out = inside("page.txt");
+
+            await expect(watch(inside("page.txt.torx"), "-o", out)).resolves.toBe(0);
+            expect(read("page.txt")).toBe("a 1");
+
+            const templateBuilt = printed(log, "BUILD:");
+            write("page.txt.torx", '@include("part.torx") 2');
+            await templateBuilt;
+            expect(read("page.txt")).toBe("a 2");
+
+            const includeBuilt = printed(log, "BUILD:");
+            write("part.torx", "b");
+            await includeBuilt;
+            expect(read("page.txt")).toBe("b 2");
+         });
+
+         it("keeps watching after an error", async () => {
+            write("page.txt.torx", "@if (");
+
+            await watch(inside("page.txt.torx"), "-o", inside("page.txt"));
+            expect(error).toHaveBeenCalledWith(
+               expect.stringContaining("page.txt.torx:1"),
+            );
+
+            const built = printed(log, "BUILD:");
+            write("page.txt.torx", "fixed");
+            await built;
+            expect(read("page.txt")).toBe("fixed");
+         });
+
+         it("builds a folder again when the data file changes", async () => {
+            fs.mkdirSync(inside("src"));
+            write("src/page.txt.torx", "@title");
+            write("data.json", '{ "title": "a" }');
+
+            await watch(inside("src"), "-o", inside("dist"), "-d", inside("data.json"));
+            expect(read("dist/page.txt")).toBe("a");
+
+            const built = printed(log, "BUILD:");
+            write("data.json", '{ "title": "b" }');
+            await built;
+            expect(read("dist/page.txt")).toBe("b");
+         });
+
+         it("returns 1 without an output path or an existing input", async () => {
+            write("page.txt.torx", "a");
+
+            await expect(watch(inside("page.txt.torx"))).resolves.toBe(1);
+            await expect(watch(inside("missing.torx"), "-o", inside("a"))).resolves.toBe(1);
          });
       });
    });

@@ -117,6 +117,7 @@ torx <input> [options]
 Options:
   -o, --out <path>    write the output to this file or folder
   -d, --data <path>   JSON file with values available in the template
+  -w, --watch         build again when a file in the input folder changes
   -v, --version       print the torx version
   -h, --help          print this help
 ```
@@ -146,6 +147,14 @@ The output is named after the template, without `.torx`:
 | `src/header.torx`         | Skipped, because it has no file type. Use it with `@include`. |
 
 If a template fails, the others are still built and the command exits with code 1.
+
+### Watch
+
+Add `--watch` to build again whenever a file in the input folder or the data file changes. It works with a single template too.
+
+```
+torx src -o dist --watch
+```
 
 ## Node
 

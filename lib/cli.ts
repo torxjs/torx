@@ -11,12 +11,14 @@ import { compileFile, TorxError } from ".";
  *   torx <input.torx> -o <output>           write the output to a file
  *   torx <input.torx> -d <data.json>        pass values from a JSON file into the template
  *   torx <folder> -o <folder>               build every template in a folder
+ *   torx <input> -o <output> -w             build again when a file changes
  */
 
 export interface CliOptions {
    input?: string;
    out?: string;
    data?: string;
+   watch: boolean;
    help: boolean;
    version: boolean;
 }
@@ -36,6 +38,7 @@ export const HELP_TEXT = [
    "Options:",
    "  -o, --out <path>    write the output to this file or folder",
    "  -d, --data <path>   JSON file with values available in the template",
+   "  -w, --watch         build again when a file in the input folder changes",
    "  -v, --version       print the torx version",
    "  -h, --help          print this help",
    "",
@@ -44,6 +47,7 @@ export const HELP_TEXT = [
    "  torx email.torx -d customer.json -o email.html",
    "  torx page.html.torx > page.html",
    "  torx src -o dist",
+   "  torx src -o dist --watch",
 ].join("\n");
 
 /**
@@ -51,7 +55,7 @@ export const HELP_TEXT = [
  * @param args - arguments after the program name
  */
 export function parseArgs(args: string[]): CliOptions {
-   const options: CliOptions = { help: false, version: false };
+   const options: CliOptions = { watch: false, help: false, version: false };
    for (let index = 0; index < args.length; index++) {
       const arg = args[index];
       switch (arg) {
@@ -62,6 +66,10 @@ export function parseArgs(args: string[]): CliOptions {
          case "-v":
          case "--version":
             options.version = true;
+            break;
+         case "-w":
+         case "--watch":
+            options.watch = true;
             break;
          case "-o":
          case "--out":
@@ -110,19 +118,51 @@ function readData(dataPath: string): any {
    }
 }
 
+/** The last output or error for each output path, so watching only reports what changed. */
+type Results = Map<string, string>;
+
 /**
- * Compile a template and write the output to a file.
+ * Remember the result for an output path.
+ * @returns whether it differs from the last one
  */
-async function buildFile(input: string, out: string, data: any): Promise<void> {
+function isNewResult(results: Results, out: string, result: string): boolean {
+   const key = path.resolve(out);
+   const isNew = results.get(key) !== result;
+
+   results.set(key, result);
+
+   return isNew;
+}
+
+/**
+ * Compile a template and write the output to a file. Errors are printed.
+ * @returns whether the file was built
+ */
+async function buildFile(input: string, out: string, data: any, results: Results): Promise<boolean> {
    const startTime = performance.now();
-   const output = await compileFile(input, data);
 
-   fs.mkdirSync(path.dirname(out), { recursive: true });
-   fs.writeFileSync(out, output);
+   try {
+      const output = await compileFile(input, data);
 
-   const buildTime = (performance.now() - startTime).toFixed();
+      if (isNewResult(results, out, output)) {
+         fs.mkdirSync(path.dirname(out), { recursive: true });
+         fs.writeFileSync(out, output);
 
-   console.log(`BUILD: ${out} (${buildTime} ms)`);
+         const buildTime = (performance.now() - startTime).toFixed();
+
+         console.log(`BUILD: ${out} (${buildTime} ms)`);
+      }
+
+      return true;
+   } catch (error) {
+      const message = "ERROR: " + formatError(error);
+
+      if (isNewResult(results, out, message)) {
+         console.error(message);
+      }
+
+      return false;
+   }
 }
 
 /**
@@ -168,15 +208,7 @@ function outputName(template: string): string {
  * Build every template in a folder. A template that fails does not stop the others.
  * @returns whether all templates were built
  */
-async function buildFolder(
-   folder: string,
-   out: string | undefined,
-   data: any,
-): Promise<boolean> {
-   if (!out) {
-      throw `'${folder}' is a folder. Use --out to set the output folder.`;
-   }
-
+async function buildFolder(folder: string, out: string, data: any, results: Results): Promise<boolean> {
    const templates = findTemplates(folder, out);
 
    if (templates.length === 0) {
@@ -186,19 +218,88 @@ async function buildFolder(
    let isComplete = true;
 
    for (const template of templates) {
-      try {
-         await buildFile(
-            path.join(folder, template),
-            path.join(out, outputName(template)),
-            data,
-         );
-      } catch (error) {
-         console.error("ERROR: " + formatError(error));
-         isComplete = false;
-      }
+      const input = path.join(folder, template);
+      const isBuilt = await buildFile(input, path.join(out, outputName(template)), data, results);
+
+      isComplete = isComplete && isBuilt;
    }
 
    return isComplete;
+}
+
+/**
+ * Build the input file or folder into the output path. Errors are printed.
+ * @returns whether everything was built
+ */
+async function build(input: string, out: string, dataPath: string | undefined, results: Results): Promise<boolean> {
+   try {
+      const data = dataPath ? readData(dataPath) : {};
+
+      return isFolder(input)
+         ? await buildFolder(input, out, data, results)
+         : await buildFile(input, out, data, results);
+   } catch (error) {
+      console.error("ERROR: " + formatError(error));
+
+      return false;
+   }
+}
+
+/**
+ * Build, then build again whenever a file changes in the folder of the input or the data file.
+ * @param signal - stops watching
+ */
+async function watch(
+   input: string,
+   out: string,
+   dataPath: string | undefined,
+   signal?: AbortSignal,
+): Promise<void> {
+   const results: Results = new Map();
+   let isBuilding = false;
+   let isOutdated = false;
+
+   // A change during a build starts one more build after it
+   const rebuild = async (): Promise<void> => {
+      isOutdated = true;
+
+      if (isBuilding) {
+         return;
+      }
+
+      isBuilding = true;
+
+      while (isOutdated) {
+         isOutdated = false;
+         await build(input, out, dataPath, results);
+      }
+
+      isBuilding = false;
+   };
+
+   const inputFolder = isFolder(input) ? input : path.dirname(input);
+
+   fs.watch(inputFolder, { recursive: true, signal }, (_event, name) => {
+      const changed = path.resolve(inputFolder, name ?? "");
+      const isOutput = results.has(changed);
+      const isSkipped = (name ?? "").split(path.sep).some(part => SKIPPED_FOLDERS.includes(part));
+
+      if (!isOutput && !isSkipped) {
+         rebuild();
+      }
+   });
+
+   if (dataPath) {
+      fs.watch(path.dirname(dataPath), { signal }, (_event, name) => {
+         if (name === path.basename(dataPath)) {
+            rebuild();
+         }
+      });
+   }
+
+   await rebuild();
+
+   console.log(`WATCH: ${inputFolder} (press Ctrl+C to stop)`);
 }
 
 function isFolder(input: string): boolean {
@@ -221,9 +322,10 @@ function formatError(error: unknown): string {
 /**
  * Run the command line interface.
  * @param args - arguments after the program name
+ * @param signal - stops --watch
  * @returns the process exit code
  */
-export async function run(args: string[]): Promise<number> {
+export async function run(args: string[], signal?: AbortSignal): Promise<number> {
    let options: CliOptions;
    try {
       options = parseArgs(args);
@@ -247,16 +349,25 @@ export async function run(args: string[]): Promise<number> {
    }
 
    try {
-      const data = options.data ? readData(options.data) : {};
-      if (isFolder(options.input)) {
-         const isComplete = await buildFolder(options.input, options.out, data);
-         return isComplete ? 0 : 1;
+      if (options.watch) {
+         if (!options.out) {
+            throw "--watch needs --out to set the output path.";
+         }
+         if (!fs.existsSync(options.input)) {
+            throw `No file or folder exists at '${options.input}'`;
+         }
+         await watch(options.input, options.out, options.data, signal);
+         return 0;
       }
       if (options.out) {
-         await buildFile(options.input, options.out, data);
-      } else {
-         process.stdout.write(await compileFile(options.input, data));
+         const isComplete = await build(options.input, options.out, options.data, new Map());
+         return isComplete ? 0 : 1;
       }
+      if (isFolder(options.input)) {
+         throw `'${options.input}' is a folder. Use --out to set the output folder.`;
+      }
+      const data = options.data ? readData(options.data) : {};
+      process.stdout.write(await compileFile(options.input, data));
       return 0;
    } catch (error) {
       console.error("ERROR: " + formatError(error));
