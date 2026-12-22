@@ -4,6 +4,7 @@
 
 Breaking changes:
 
+- Node 20 or newer is required.
 - The command line takes one input file and explicit options: `torx <input.torx> [-o <out>] [-d <data.json>]`. Without `--out` the result is printed to stdout. The `name.ext.torx` and `torx file.torx ext` shorthands are removed.
 - `0` and `false` now print as `0` and `false` instead of nothing. Only `undefined` and `null` print as empty text.
 - Block whitespace: the newline after `{`, the indentation before `}` and the indentation before a block on its own line are removed for `if`, `else`, `for`, `while`, `try` and `function` blocks alike.
